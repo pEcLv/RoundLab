@@ -1,7 +1,9 @@
 import { z } from 'zod'
 
 // zod 4 的 z.number() 会拒绝 NaN 与 ±Infinity。
-const vec3 = z.tuple([z.number(), z.number(), z.number()])
+/** 起源引擎地图坐标在 ±16384 内。设上限是为了不让伪造文件拖垮画网格的循环。 */
+const coord = z.number().min(-100_000).max(100_000)
+const vec3 = z.tuple([coord, coord, coord])
 
 export const poseSchema = z.strictObject({
   id: z.string().min(1),

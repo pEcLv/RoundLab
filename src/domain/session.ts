@@ -1,4 +1,4 @@
-import { angleBetween, isHit, type Aim } from './angle'
+import { angleBetween, isHit, wrap180, type Aim } from './angle'
 import { createRandom } from './random'
 import type { Drill } from './schema'
 import { summarizeAngle, summarizeWarmup, type AngleSummary, type Trial, type WarmupSummary } from './score'
@@ -87,10 +87,9 @@ export class AngleSession implements TrainerSession {
     const target = { right: this.drill.rightDeg, up: this.drill.upDeg }
     const hit = isHit(aim, target, this.drill.radiusDeg)
     this.lastShot = { hit, aim }
-    this.record(
-      { outcome: hit ? 'hit' : 'miss', timeMs, errRight: aim.right - target.right, errUp: aim.up - target.up },
-      now,
-    )
+    // 视角可以朝任一方向转过整圈，偏差按最短角度算，与命中判定一致。
+    const errRight = wrap180(aim.right - target.right)
+    this.record({ outcome: hit ? 'hit' : 'miss', timeMs, errRight, errUp: aim.up - target.up }, now)
   }
 
   release(): void {

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
+import { fovFromHorizontal, isInView } from '../domain/angle'
 import { goTo } from '../ui/route'
 import { newSeed } from '../domain/random'
 import type { Drill } from '../domain/schema'
 import { angleKey, compareAngle, type AngleSummary, type Trial } from '../domain/score'
 import { AngleSession } from '../domain/session'
 import { exportChallenge } from '../domain/challenge'
-import { saveResult } from '../storage/history'
+import { saveResult, UNSAVED } from '../storage/history'
 import type { Settings } from '../storage/local'
 import { TrainerStage, type RunInfo } from '../trainer/TrainerStage'
 import { downloadText } from '../ui/download'
@@ -14,7 +15,7 @@ import { Conditions } from './Conditions'
 
 /** back 只用于界面返回，不进入 Drill 与成绩存储。 */
 export type Launch = { drill: Drill; back: { route: string; label: string } }
-type Done = { summary: AngleSummary; trials: Trial[]; prev: AngleSummary | null; info: RunInfo }
+type Done = { summary: AngleSummary; trials: Trial[]; prev: AngleSummary | null; saved: boolean; info: RunInfo }
 
 const OUTCOME = { hit: '命中', miss: '脱靶', timeout: '超时' }
 
@@ -67,12 +68,13 @@ export function DrillPage({ launch, settings }: { launch: Launch | null; setting
   const title = drillTitle(drill)
 
   if (done) {
-    const { summary: s, trials, prev, info } = done
+    const { summary: s, trials, prev, saved, info } = done
     const diff = prev && compareAngle(prev, s)
     return (
       <div className="result" data-testid="drill-result">
         <h1>{title}</h1>
         {diff && <p className="lead">{diff.verdict}</p>}
+        {!saved && <p className="error" role="alert">{UNSAVED}</p>}
         <div className="result-body">
           <div>
             <dl className="stats">
@@ -127,6 +129,21 @@ export function DrillPage({ launch, settings }: { launch: Launch | null; setting
     )
   }
 
+  // 历史里的角度可能是在更大的 FOV 下练的，照样开练就会十次都看不见靶。
+  if (!isInView({ right: drill.rightDeg, up: drill.upDeg }, drill.radiusDeg, fovFromHorizontal(settings.hFovDeg)))
+    return (
+      <div className="narrow">
+        <h1>目标在画面之外</h1>
+        <p>
+          这个练习是{title}，按你现在 {settings.hFovDeg}° 的水平 FOV 看不见靶。调大 FOV 后可以再练。
+        </p>
+        <div className="row">
+          <a className="button primary" href="#/settings">去调整 FOV</a>
+          <a className="button" href={`#/${launch.back.route}`}>{launch.back.label}</a>
+        </div>
+      </div>
+    )
+
   return (
     <TrainerStage
       session={session}
@@ -146,8 +163,8 @@ export function DrillPage({ launch, settings }: { launch: Launch | null; setting
         const summary = s.summary()
         const conditions = { degPerCount: settings.degPerCount, hFovDeg: settings.hFovDeg, input: info.input }
         const key = angleKey(drill, conditions)
-        void saveResult({ key, at: Date.now(), conditions, summary, drill }).then((prev) =>
-          setDone({ summary, trials: [...s.trials], prev: prev as AngleSummary | null, info }),
+        void saveResult({ key, at: Date.now(), conditions, summary, drill }).then(({ prev, saved }) =>
+          setDone({ summary, trials: [...s.trials], prev: prev as AngleSummary | null, saved, info }),
         )
       }}
       onQuit={() => goTo(launch.back.route)}

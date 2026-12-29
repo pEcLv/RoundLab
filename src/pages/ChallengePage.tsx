@@ -43,7 +43,17 @@ export function ChallengePage({ settings, onStart }: { settings: Settings; onSta
       </div>
       <label className="paste">
         或粘贴内容
-        <textarea rows={8} value={text} spellCheck={false} onChange={(e) => setText(e.target.value)} />
+        <textarea
+          rows={8}
+          value={text}
+          spellCheck={false}
+          onChange={(e) => {
+            // 内容变了，上一次的检查结果就不再对应它
+            setText(e.target.value)
+            setDrill(null)
+            setError('')
+          }}
+        />
       </label>
       <button disabled={!text.trim()} onClick={() => check(text)}>
         检查内容

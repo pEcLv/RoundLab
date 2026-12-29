@@ -3,13 +3,13 @@ import { goTo } from '../ui/route'
 import { newSeed } from '../domain/random'
 import { warmupKey, type WarmupSummary } from '../domain/score'
 import { WarmupSession } from '../domain/session'
-import { saveResult } from '../storage/history'
+import { saveResult, UNSAVED } from '../storage/history'
 import type { Settings } from '../storage/local'
 import { TrainerStage, type RunInfo } from '../trainer/TrainerStage'
 import { percent, signed } from '../ui/format'
 import { Conditions } from './Conditions'
 
-type Done = { summary: WarmupSummary; prev: WarmupSummary | null; info: RunInfo }
+type Done = { summary: WarmupSummary; prev: WarmupSummary | null; saved: boolean; info: RunInfo }
 
 export function WarmupPage({ settings }: { settings: Settings }) {
   const [run, setRun] = useState(() => ({ seed: newSeed(), n: 0 }))
@@ -21,11 +21,12 @@ export function WarmupPage({ settings }: { settings: Settings }) {
   }
 
   if (done) {
-    const { summary: s, prev, info } = done
+    const { summary: s, prev, saved, info } = done
     const delta = prev && prev.accuracy !== null && s.accuracy !== null ? (s.accuracy - prev.accuracy) * 100 : null
     return (
       <div className="result" data-testid="warmup-result">
         <h1>热身结束</h1>
+        {!saved && <p className="error" role="alert">{UNSAVED}</p>}
         <dl className="stats">
           <div>
             <dt>命中</dt>
@@ -80,8 +81,8 @@ export function WarmupPage({ settings }: { settings: Settings }) {
         const summary = s.summary()
         const conditions = { degPerCount: settings.degPerCount, hFovDeg: settings.hFovDeg, input: info.input }
         const key = warmupKey(s.seed, conditions)
-        void saveResult({ key, at: Date.now(), conditions, summary, drill: null }).then((prev) =>
-          setDone({ summary, prev: prev as WarmupSummary | null, info }),
+        void saveResult({ key, at: Date.now(), conditions, summary, drill: null }).then(({ prev, saved }) =>
+          setDone({ summary, prev: prev as WarmupSummary | null, saved, info }),
         )
       }}
       onQuit={() => goTo('')}
