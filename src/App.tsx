@@ -1,5 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { newSeed } from './domain/random'
 import type { Launch } from './pages/DrillPage'
+import { ChallengePage } from './pages/ChallengePage'
+import { HistoryPage } from './pages/HistoryPage'
 import { HomePage } from './pages/HomePage'
 import { ImportPage } from './pages/ImportPage'
 import { ReplayPage } from './pages/ReplayPage'
@@ -17,6 +20,7 @@ const ParserLab = import.meta.env.DEV ? lazy(() => import('./pages/ParserLabPage
 const NAV = [
   ['warmup', '热身'],
   ['replay', '复盘'],
+  ['history', '成绩'],
   ['settings', '校准与设置'],
 ] as const
 
@@ -40,6 +44,11 @@ export function App() {
     saveSettings(s)
   }
 
+  const start = (l: Launch) => {
+    setLaunch(l)
+    goTo('drill')
+  }
+
   const page = () => {
     switch (route) {
       case 'warmup':
@@ -55,14 +64,15 @@ export function App() {
             onLoadClip={review.loadClip}
             onExample={review.showExample}
             onSettings={updateSettings}
-            onLaunch={(l) => {
-              setLaunch(l)
-              goTo('drill')
-            }}
+            onLaunch={start}
           />
         )
       case 'drill':
         return <DrillPage launch={launch} settings={settings} />
+      case 'history':
+        return <HistoryPage onStart={(d) => start({ drill: { ...d, seed: newSeed() }, back: { route: 'history', label: '回到成绩' } })} />
+      case 'challenge':
+        return <ChallengePage settings={settings} onStart={(drill) => start({ drill, back: { route: 'challenge', label: '换一个挑战' } })} />
       case 'settings':
         return <SettingsPage settings={settings} onChange={updateSettings} />
       case 'import':
@@ -90,7 +100,10 @@ export function App() {
       <main key={route} data-route={route || 'home'}>
         <Suspense fallback={<p>载入中</p>}>{page()}</Suspense>
       </main>
-      <footer>独立项目，与 Valve 及任何参考产品无隶属关系。练习结果不预测实战胜负。</footer>
+      <footer>
+        独立项目，与 Valve 及任何参考产品无隶属关系。练习结果不预测实战胜负。{' '}
+        <a href="./LICENSE.txt">许可证</a> <a href="./THIRD_PARTY_NOTICES.txt">第三方许可</a>
+      </footer>
     </>
   )
 }

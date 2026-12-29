@@ -14,6 +14,12 @@ export default defineConfig({
   ],
   webServer: [
     { command: 'pnpm exec vite preview --host 127.0.0.1 --port 4173 --strictPort', url: 'http://127.0.0.1:4173' },
+    // 同一项目故意开第二个预览，模拟子路径部署。
+    // 同一份构建再开一个预览，模拟子路径部署。Vite 默认不许重复启动，这里是有意的。
+    {
+      command: 'pnpm exec vite preview --host 127.0.0.1 --port 4174 --strictPort --bypass-lock --base /some/path/',
+      url: 'http://127.0.0.1:4174/some/path/',
+    },
     { command: 'pnpm exec vite --host 127.0.0.1 --port 5174 --strictPort', url: 'http://127.0.0.1:5174' },
   ],
 })

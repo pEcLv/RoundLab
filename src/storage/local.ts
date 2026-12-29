@@ -1,11 +1,8 @@
 import { z } from 'zod'
 import { DEFAULT_DEG_PER_COUNT } from '../domain/calibration'
-import type { Summary } from '../domain/score'
 
-/** M1 只存设置与成绩摘要。不写入回合、玩家、时间点或任何录像内容。 */
+/** 设置存在 localStorage，成绩见 history.ts。 */
 const SETTINGS_KEY = 'roundlab.settings.v1'
-const RESULTS_KEY = 'roundlab.results.v1'
-const MAX_RESULTS = 100
 
 export const CROSSHAIR_COLORS = ['#7dffb2', '#fff36b', '#6be7ff', '#ffffff'] as const
 
@@ -31,23 +28,6 @@ export const DEFAULT_SETTINGS: Settings = {
   crosshair: { color: '#7dffb2', size: 7, gap: 3, thickness: 2 },
 }
 
-const summarySchema: z.ZodType<Summary> = z.discriminatedUnion('mode', [
-  z.strictObject({
-    mode: z.literal('angle'),
-    trials: z.number(),
-    hits: z.number(),
-    misses: z.number(),
-    timeouts: z.number(),
-    hitRate: z.number(),
-    medianHitMs: z.number().nullable(),
-    biasRight: z.number().nullable(),
-    biasUp: z.number().nullable(),
-  }),
-  z.strictObject({ mode: z.literal('warmup'), shots: z.number(), hits: z.number(), accuracy: z.number().nullable() }),
-])
-const resultSchema = z.strictObject({ key: z.string(), at: z.number(), summary: summarySchema })
-export type StoredResult = z.infer<typeof resultSchema>
-
 // 隐私模式或配额已满时存取会抛错，此时退化为仅本次有效。
 const read = <T>(key: string, schema: z.ZodType<T>, fallback: T): T => {
   try {
@@ -67,15 +47,3 @@ const write = (key: string, value: unknown): void => {
 
 export const loadSettings = (): Settings => read(SETTINGS_KEY, settingsSchema, DEFAULT_SETTINGS)
 export const saveSettings = (s: Settings): void => write(SETTINGS_KEY, s)
-
-const loadResults = (): StoredResult[] => read(RESULTS_KEY, z.array(resultSchema), [])
-export const countResults = (): number => loadResults().length
-export const clearResults = (): void => write(RESULTS_KEY, [])
-
-/** 存入新成绩，返回同条件下的上一次成绩。 */
-export const saveResult = (key: string, summary: Summary): Summary | null => {
-  const all = loadResults()
-  const prev = all.findLast((r) => r.key === key)
-  write(RESULTS_KEY, [...all, { key, at: Date.now(), summary }].slice(-MAX_RESULTS))
-  return prev?.summary ?? null
-}

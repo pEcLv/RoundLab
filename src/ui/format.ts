@@ -1,3 +1,5 @@
+import type { Drill } from '../domain/schema'
+
 export const deg = (v: number, digits = 1): string => `${Math.abs(v).toFixed(digits)}°`
 
 const side = (v: number, pos: string, neg: string, zero: string, digits = 1) =>
@@ -5,6 +7,11 @@ const side = (v: number, pos: string, neg: string, zero: string, digits = 1) =>
 
 export const turnRight = (v: number) => side(v, '向右', '向左', '左右不动')
 export const turnUp = (v: number) => side(v, '向上', '向下', '上下不动')
+/** 缺少眼高的练习俯仰固定为零。 */
+export const isHorizontalOnly = (d: Drill) => d.upDeg === 0
+export const drillTitle = (d: Drill) =>
+  isHorizontalOnly(d) ? `${turnRight(d.rightDeg)}（仅水平）` : `${turnRight(d.rightDeg)}，${turnUp(d.upDeg)}`
+
 export const biasRight = (v: number | null) => (v === null ? '—' : side(v, '偏右', '偏左', '居中'))
 export const biasUp = (v: number | null) => (v === null ? '—' : side(v, '偏上', '偏下', '居中'))
 

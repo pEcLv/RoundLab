@@ -19,9 +19,12 @@ test('解析实验：文件头、压缩包、损坏文件与取消', async ({ pa
   await input.setInputFiles(file(Buffer.concat([Buffer.from('PBDEMS2\0'), Buffer.alloc(5000, 0xff)])))
   await expect(status).toContainText('停在')
 
-  await input.setInputFiles(file(fakeDemo(40 * 2 ** 20)))
+  // 扣住解析器的下载，让任务停在可取消的阶段，不靠大文件拖时间
+  await page.context().route('**/*.wasm*', () => {})
+  await input.setInputFiles(file(fakeDemo()))
   await page.getByRole('button', { name: '取消' }).click()
   await expect(status).toContainText('已取消')
+  await page.context().unroute('**/*.wasm*')
   await input.setInputFiles(file(fakeDemo()))
   await expect(status).toContainText('完成')
 })

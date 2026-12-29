@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { fovFromHorizontal } from '../domain/angle'
 import { gainFromTurn, verifyTurn } from '../domain/calibration'
 import type { InputMode } from '../domain/score'
-import { clearResults, countResults, CROSSHAIR_COLORS, DEFAULT_SETTINGS, type Settings } from '../storage/local'
+import { CROSSHAIR_COLORS, DEFAULT_SETTINGS, type Settings } from '../storage/local'
 import { lockPointer, unlockPointer } from '../trainer/pointer'
 import { Crosshair } from '../ui/Crosshair'
 
@@ -18,6 +18,7 @@ function Calibration({ settings, onChange }: Props) {
   const net = useRef(0)
   const [step, setStep] = useState<Step>({ at: 'first' })
   const [active, setActive] = useState(false)
+  const [locking, setLocking] = useState(false)
   const [input, setInput] = useState<InputMode | null>(null)
 
   const finish = (dx: number) => {
@@ -37,7 +38,8 @@ function Calibration({ settings, onChange }: Props) {
   const finishRef = useRef(finish)
   finishRef.current = finish
 
-  useEffect(() => {
+  // 界面一显示「正在记录」就要能收到点击，普通 effect 会晚一拍，漏掉紧跟着的那次按下。
+  useLayoutEffect(() => {
     if (!active) return
     const el = pad.current
     let ended = false
@@ -70,7 +72,9 @@ function Calibration({ settings, onChange }: Props) {
   useEffect(() => unlockPointer, [])
 
   const begin = async () => {
+    setLocking(true)
     const r = await lockPointer(pad.current!)
+    setLocking(false)
     if (!r.ok) {
       setStep((s) => (s.at === 'done' ? { at: 'first', message: r.message } : { ...s, message: r.message }))
       return
@@ -101,8 +105,8 @@ function Calibration({ settings, onChange }: Props) {
             {step.at !== 'done' && step.message && (
               <p className="error" role="alert">{step.message}</p>
             )}
-            <button className="primary" onClick={begin}>
-              {step.at === 'second' ? '开始第二次' : step.at === 'done' ? '重新校准' : '开始第一次'}
+            <button className="primary" onClick={begin} disabled={locking}>
+              {locking ? '正在锁定鼠标' : step.at === 'second' ? '开始第二次' : step.at === 'done' ? '重新校准' : '开始第一次'}
             </button>
           </>
         )}
@@ -117,7 +121,6 @@ function Calibration({ settings, onChange }: Props) {
 }
 
 export function SettingsPage({ settings, onChange }: Props) {
-  const [saved, setSaved] = useState(countResults)
   const { crosshair } = settings
   const setCross = (patch: Partial<Settings['crosshair']>) => onChange({ ...settings, crosshair: { ...crosshair, ...patch } })
   const slider = (label: string, value: number, min: number, max: number, set: (v: number) => void, unit = '') => (
@@ -142,6 +145,7 @@ export function SettingsPage({ settings, onChange }: Props) {
           训练画面固定 16:9，对应垂直 {fovFromHorizontal(settings.hFovDeg).v.toFixed(1)}°。4:3 下的水平 90° 换算到 16:9 约为 106.26°。
         </p>
         <button onClick={() => onChange({ ...settings, hFovDeg: DEFAULT_SETTINGS.hFovDeg })}>恢复 106.26°</button>
+        <p className="hint">更改校准或 FOV 后，新旧成绩会分开对比。</p>
       </section>
       <section>
         <h2>准星</h2>
@@ -166,21 +170,6 @@ export function SettingsPage({ settings, onChange }: Props) {
             {slider('粗细', crosshair.thickness, 1, 5, (thickness) => setCross({ thickness }))}
           </div>
         </div>
-      </section>
-      <section>
-        <h2>本机成绩</h2>
-        <p>
-          保存了 {saved} 组成绩，用于和下一次对比。更改校准或 FOV 后，新旧成绩会分开计算。
-        </p>
-        <button
-          disabled={saved === 0}
-          onClick={() => {
-            clearResults()
-            setSaved(0)
-          }}
-        >
-          清空成绩
-        </button>
       </section>
     </div>
   )

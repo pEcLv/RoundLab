@@ -77,6 +77,9 @@ export function HomePage({ settings, onExample }: { settings: Settings; onExampl
             复盘本地录像
           </a>
         </div>
+        <p>
+          有人发给你挑战文件？<a href="#/challenge">打开挑战</a>
+        </p>
         <p className="hint">不用登录。设置、成绩和录像都只留在这台电脑上。</p>
         {!settings.calibrated && (
           <p className="hint">

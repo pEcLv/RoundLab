@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
@@ -26,10 +27,20 @@ const csp = (): Plugin => ({
   ],
 })
 
+/** 许可证随产物一起分发，页脚链接到它们。 */
+const licenses = (): Plugin => ({
+  name: 'roundlab-licenses',
+  apply: 'build',
+  generateBundle() {
+    for (const [file, fileName] of [['LICENSE', 'LICENSE.txt'], ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.txt']])
+      this.emitFile({ type: 'asset', fileName: fileName!, source: readFileSync(file!, 'utf8') })
+  },
+})
+
 export default defineConfig({
   // 相对路径加 hash 路由，部署到任意子路径都能刷新。
   base: './',
-  plugins: [react(), csp()],
+  plugins: [react(), csp(), licenses()],
   worker: { format: 'es' },
   build: { chunkSizeWarningLimit: 700 },
   test: { include: ['tests/**/*.test.ts'] },

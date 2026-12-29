@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { parseEvents, parseHeader, parseTicks } from '@laihoe/demoparser2'
-import { MAX_REPLAY_FILE_BYTES, thinClip, type ReplayFile } from '../src/domain/replayFile'
+import { MAX_REPLAY_FILE_BYTES, serializeReplayFile, thinClip } from '../src/domain/replayFile'
 import { DemoProblem, explain, openDemo, readClip, type DemoApi } from '../src/parser/demo'
 import { checkHeader } from '../src/parser/header'
 
@@ -61,8 +61,7 @@ const main = () => {
   })
   process.stderr.write('\n')
   if (clips.length === 0) throw new DemoProblem('没有任何一次死亡能读出轨迹。')
-  const data: ReplayFile = { kind: 'roundlab-replay', version: 1, clips }
-  const text = JSON.stringify(data)
+  const text = serializeReplayFile(clips)
   if (Buffer.byteLength(text) > MAX_REPLAY_FILE_BYTES) throw new DemoProblem('输出超过网页能读取的大小。')
   writeFileSync(out, text, { flag: 'wx' })
   console.log(`已写入 ${out}，共 ${clips.length} 段。在网页「复盘本地录像」里选择它。`)
