@@ -55,7 +55,7 @@ export function DrillPage({ launch, settings }: { launch: Launch | null; setting
         <h1>还没有选好角度</h1>
         <p>练习要从回放里的一次死亡生成。刷新页面后也需要重新选一次。</p>
         <a className="button primary" href="#/replay">
-          打开示例局
+          去复盘
         </a>
       </div>
     )

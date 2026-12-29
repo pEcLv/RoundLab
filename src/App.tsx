@@ -1,11 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { createExampleMatch } from './example/exampleMatch'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { Launch } from './pages/DrillPage'
 import { HomePage } from './pages/HomePage'
 import { ImportPage } from './pages/ImportPage'
 import { ReplayPage } from './pages/ReplayPage'
 import { SettingsPage } from './pages/SettingsPage'
-import { initialReplayState, type ReplayState } from './review/state'
+import { useMatch } from './review/useMatch'
 import { loadSettings, saveSettings, type Settings } from './storage/local'
 import { currentRoute, goTo } from './ui/route'
 
@@ -17,15 +16,14 @@ const ParserLab = import.meta.env.DEV ? lazy(() => import('./pages/ParserLabPage
 
 const NAV = [
   ['warmup', '热身'],
-  ['replay', '示例局'],
+  ['replay', '复盘'],
   ['settings', '校准与设置'],
 ] as const
 
 export function App() {
   const [route, setRoute] = useState(currentRoute)
   const [settings, setSettings] = useState(loadSettings)
-  const match = useMemo(createExampleMatch, [])
-  const [replay, setReplay] = useState<ReplayState>(() => initialReplayState(match))
+  const review = useMatch(useCallback(() => goTo('replay'), []))
   const [launch, setLaunch] = useState<Launch | null>(null)
 
   useEffect(() => {
@@ -49,10 +47,13 @@ export function App() {
       case 'replay':
         return (
           <ReplayPage
-            match={match}
-            state={replay}
+            match={review.match}
+            state={review.replay}
+            clips={review.clips}
             settings={settings}
-            onState={setReplay}
+            onState={review.setReplay}
+            onLoadClip={review.loadClip}
+            onExample={review.showExample}
             onSettings={updateSettings}
             onLaunch={(l) => {
               setLaunch(l)
@@ -65,11 +66,11 @@ export function App() {
       case 'settings':
         return <SettingsPage settings={settings} onChange={updateSettings} />
       case 'import':
-        return <ImportPage />
+        return <ImportPage status={review.status} onOpen={review.open} onCancel={review.cancel} />
       case 'lab':
         if (ParserLab) return <ParserLab />
     }
-    return <HomePage match={match} settings={settings} />
+    return <HomePage settings={settings} onExample={review.showExample} />
   }
 
   return (

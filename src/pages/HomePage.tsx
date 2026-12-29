@@ -1,6 +1,6 @@
 import { fovFromHorizontal } from '../domain/angle'
 import { createDrill, DEFAULT_LEAD_MS } from '../domain/sample'
-import type { ReplayMatch } from '../example/exampleMatch'
+import { createExampleMatch } from '../example/exampleMatch'
 import type { Settings } from '../storage/local'
 import { turnRight, turnUp } from '../ui/format'
 
@@ -53,9 +53,10 @@ function Protractor({ rightDeg, upDeg }: { rightDeg: number; upDeg: number }) {
   )
 }
 
-export function HomePage({ match, settings }: { match: ReplayMatch; settings: Settings }) {
-  const { clip } = match.events[0]!
-  const drill = createDrill(clip, clip.event.tMs - DEFAULT_LEAD_MS, { fov: fovFromHorizontal(130), radiusDeg: 1, seed: 0 })
+const { clip: sample } = createExampleMatch().events[0]!
+const sampleDrill = createDrill(sample, sample.event.tMs - DEFAULT_LEAD_MS, { fov: fovFromHorizontal(130), radiusDeg: 1, seed: 0 })
+
+export function HomePage({ settings, onExample }: { settings: Settings; onExample: () => void }) {
   return (
     <div className="home">
       <section>
@@ -69,7 +70,7 @@ export function HomePage({ match, settings }: { match: ReplayMatch; settings: Se
           <a className="button primary big" href="#/warmup">
             开始 60 秒热身
           </a>
-          <a className="button big" href="#/replay">
+          <a className="button big" href="#/replay" onClick={onExample}>
             体验示例局
           </a>
           <a className="button big" href="#/import">
@@ -83,7 +84,7 @@ export function HomePage({ match, settings }: { match: ReplayMatch; settings: Se
           </p>
         )}
       </section>
-      {drill.ok && <Protractor rightDeg={drill.drill.rightDeg} upDeg={drill.drill.upDeg} />}
+      {sampleDrill.ok && <Protractor rightDeg={sampleDrill.drill.rightDeg} upDeg={sampleDrill.drill.upDeg} />}
     </div>
   )
 }

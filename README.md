@@ -2,7 +2,7 @@
 
 浏览器里的转枪练习与回放复盘。从回放里选一次死亡，算出当时准星与对手的角度差，在原创靶场里把同一个角度打十次，再回到原来的时间点。
 
-当前完成 M0 和 M1：60 秒热身与示例局复盘可用，**真实 CS2 录像还不能导入**。产品规划见 [docs/PRODUCT.md](docs/PRODUCT.md)，任务与验收见 [BUILD.md](BUILD.md)。
+热身、示例局复盘和本地录像导入都已接通。**录像解析还没有用真实录像核对过**，导入结果请先和游戏内回放比对方向。产品规划见 [docs/PRODUCT.md](docs/PRODUCT.md)，任务与验收见 [BUILD.md](BUILD.md)。
 
 ## 运行
 
@@ -16,6 +16,18 @@ pnpm preview    # 本地查看构建结果
 ```
 
 训练需要桌面版 Chrome 或 Edge 和鼠标。手机可以看示例局回放。
+
+## 本地转换工具
+
+浏览器读不了某份录像时，可以在电脑上转成回放文件，再到「复盘本地录像」里选择它。这个工具用的解析器比浏览器里的新。
+
+```sh
+pnpm build:tools
+pnpm convert /绝对路径/match.dem                       # 列出玩家
+pnpm convert /绝对路径/match.dem --player 3 --out my.replay.json
+```
+
+输出不含玩家名和账号 ID，但含地图名、回合与坐标，请自行决定是否转发。
 
 ## 测试
 
@@ -35,11 +47,12 @@ pnpm test:input                        # 会打开窗口，检查真实鼠标位
 |---|---|
 | `src/domain` | 角度、取样、计分、校准、训练状态机与数据 schema，纯 TypeScript，不接触 DOM |
 | `src/trainer` | 指针锁定、three.js 渲染循环、训练画面 |
-| `src/review` | 2D 回放绘制与回放位置 |
+| `src/review` | 2D 回放绘制、回放位置与导入状态 |
 | `src/example` | 程序合成的示例局 |
-| `src/parser` | 录像解析实验，只在开发服务器中出现 |
+| `src/parser` | 录像适配层与导入 Worker。解析实验页只在开发服务器中出现 |
 | `src/storage` | 本机设置与成绩摘要 |
 | `tests`、`e2e` | 单元测试与浏览器测试 |
+| `tools` | 本地转换工具 |
 | `spike` | Node 版解析器的检查脚本 |
 
 ## 用本机录像做解析实验

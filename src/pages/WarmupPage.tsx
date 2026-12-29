@@ -47,7 +47,7 @@ export function WarmupPage({ settings }: { settings: Settings }) {
           </button>
           <button onClick={() => again(newSeed())}>换一组靶位</button>
           <a className="button" href="#/replay">
-            去示例局
+            去复盘
           </a>
         </div>
         <Conditions settings={settings} info={info} />
