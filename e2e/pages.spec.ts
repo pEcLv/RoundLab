@@ -1,16 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { watch } from './helpers'
 
-test('真实录像入口说明尚未接通，不提供假的导入', async ({ page }) => {
-  const verify = watch(page)
-  await page.goto('/')
-  await page.getByRole('link', { name: '复盘本地录像' }).click()
-  await expect(page.getByRole('heading', { name: '还不能读取真实录像' })).toBeVisible()
-  await expect(page.locator('input[type=file]')).toHaveCount(0)
-  // 生产构建里没有解析实验
+test('生产构建里没有解析实验页', async ({ page }) => {
   await page.goto('/#/lab')
   await expect(page.getByRole('heading', { name: '解析实验' })).toHaveCount(0)
-  verify()
 })
 
 test('校准：零位移拒绝，两次不一致重来，一致后保存', async ({ page }) => {

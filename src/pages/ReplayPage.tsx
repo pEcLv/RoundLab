@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { fovFromHorizontal } from '../domain/angle'
 import { newSeed } from '../domain/random'
 import { createDrill, DEFAULT_LEAD_MS, frameAt, MAX_SAMPLE_GAP_MS, REASONS } from '../domain/sample'
-import type { ReplayMatch } from '../example/exampleMatch'
+import type { ReplayClip } from '../domain/schema'
 import { clipBounds, drawReplay } from '../review/drawReplay'
+import type { ReplayMatch } from '../review/match'
 import type { ReplayState } from '../review/state'
+import type { ClipStatus } from '../review/useMatch'
 import type { Settings } from '../storage/local'
 import { relTime, roundTime, turnRight, turnUp } from '../ui/format'
 import type { Launch } from './DrillPage'
@@ -14,8 +16,9 @@ const RADII: [number, string][] = [[0.8, '小'], [1.2, '中'], [2, '大']]
 /** 播放时 React 面板的刷新间隔。画布与时间轴仍逐帧更新。 */
 const PANEL_MS = 100
 
-type Props = {
-  match: ReplayMatch
+type ViewerProps = {
+  clip: ReplayClip
+  names: Map<string, string>
   state: ReplayState
   settings: Settings
   onState: (s: ReplayState) => void
@@ -23,14 +26,14 @@ type Props = {
   onLaunch: (l: Launch) => void
 }
 
-export function ReplayPage({ match, state, settings, onState, onSettings, onLaunch }: Props) {
-  const names = useMemo(() => new Map(match.players.map((p) => [p.id, p.name])), [match])
+function Viewer({ clip, names, state: saved, settings, onState, onSettings, onLaunch }: ViewerProps) {
   const name = (id: string) => names.get(id) ?? id
-  const event = match.events.find((e) => e.id === state.eventId)!
-  const { clip } = event
   const deathMs = clip.event.tMs
   const minRel = clip.frames[0]!.tMs - deathMs
   const maxRel = clip.frames[clip.frames.length - 1]!.tMs - deathMs
+
+  // 片段可能短于 1 秒，默认位置要落在片段内。
+  const state = { ...saved, relMs: Math.max(minRel, Math.min(maxRel, saved.relMs)) }
 
   const canvas = useRef<HTMLCanvasElement>(null)
   const slider = useRef<HTMLInputElement>(null)
@@ -99,27 +102,9 @@ export function ReplayPage({ match, state, settings, onState, onSettings, onLaun
     setPlaying(false)
     update({ relMs: Math.max(minRel, Math.min(maxRel, rel)) })
   }
-  const selectEvent = (id: string) => {
-    setPlaying(false)
-    const c = match.events.find((e) => e.id === id)!.clip
-    update({ eventId: id, relMs: Math.max(c.frames[0]!.tMs - c.event.tMs, -DEFAULT_LEAD_MS) })
-  }
   const togglePlay = () => {
     if (!playing && clock.current >= maxRel) update({ relMs: minRel })
     setPlaying(!playing)
-  }
-
-  const visible = match.events.filter(
-    (e) =>
-      (state.player === null || e.clip.event.victim === state.player) && (state.round === null || e.clip.round === state.round),
-  )
-  const filter = (patch: Pick<ReplayState, 'player'> | Pick<ReplayState, 'round'>) => {
-    const f = { player: state.player, round: state.round, ...patch }
-    const matches = match.events.filter(
-      (e) => (f.player === null || e.clip.event.victim === f.player) && (f.round === null || e.clip.round === f.round),
-    )
-    update(patch)
-    if (matches.length && !matches.some((e) => e.id === state.eventId)) selectEvent(matches[0]!.id)
   }
 
   const result = createDrill(clip, state.relMs + deathMs, {
@@ -130,12 +115,7 @@ export function ReplayPage({ match, state, settings, onState, onSettings, onLaun
   const pct = (rel: number) => `${((rel - minRel) / (maxRel - minRel)) * 100}%`
 
   return (
-    <div className="replay">
-      <div className="replay-head">
-        <h1>{match.title}</h1>
-        {match.synthetic && <p className="tag">程序合成的示例，不是真实比赛</p>}
-      </div>
-
+    <>
       <section className="field" aria-label="回放">
         <canvas ref={canvas} role="img" aria-label={`俯视回放，第 ${clip.round} 回合，${relTime(state.relMs)}`} />
         <p className="field-note">没有墙体信息，连线不代表当时看得见。</p>
@@ -188,96 +168,159 @@ export function ReplayPage({ match, state, settings, onState, onSettings, onLaun
         </div>
       </section>
 
-      <aside>
-        <section className={result.ok ? 'drill-card' : 'drill-card off'} data-testid="drill-card">
-          <h2>此刻的转枪</h2>
-          {result.ok ? (
-            <>
-              <p className="angle">
-                <span>{turnRight(result.drill.rightDeg)}</span>
-                <span>{result.horizontalOnly ? '仅水平' : turnUp(result.drill.upDeg)}</span>
-              </p>
-              <p>
-                {name(clip.event.victim)}的准星转到{name(clip.event.killer!)}眼部位置所需的角度，两人相距 {Math.round(result.distance)} 单位。
-              </p>
-              {result.horizontalOnly && <p>眼高数据不全，这个练习只包含水平方向。</p>}
-            </>
-          ) : (
-            <p className="reason" role="status">
-              {REASONS[result.reason]}
-              {result.rightDeg !== undefined && `当时需要${turnRight(result.rightDeg)}。`}
+      <section className={result.ok ? 'drill-card' : 'drill-card off'} data-testid="drill-card">
+        <h2>此刻的转枪</h2>
+        {result.ok ? (
+          <>
+            <p className="angle">
+              <span>{turnRight(result.drill.rightDeg)}</span>
+              <span>{result.horizontalOnly ? '仅水平' : turnUp(result.drill.upDeg)}</span>
             </p>
-          )}
-          <div className="radius">
-            <span id="radius-label">靶子大小</span>
-            <div className="segmented" role="group" aria-labelledby="radius-label">
-              {RADII.map(([r, label]) => (
-                <button key={r} aria-pressed={settings.radiusDeg === r} onClick={() => onSettings({ ...settings, radiusDeg: r })}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <button
-            className="primary"
-            disabled={!result.ok}
-            onClick={() => {
-              if (!result.ok) return
-              update({})
-              onLaunch({
-                drill: { ...result.drill, seed: newSeed() },
-                horizontalOnly: result.horizontalOnly,
-                from: `第 ${clip.round} 回合，${relTime(state.relMs)}`,
-              })
-            }}
-          >
-            练这个角度
-          </button>
-        </section>
-
-        <section>
-          <h2>死亡记录</h2>
-          <div className="filters">
-            <label>
-              玩家
-              <select value={state.player ?? ''} onChange={(e) => filter({ player: e.target.value || null })}>
-                <option value="">全部</option>
-                {match.players
-                  .filter((p) => match.events.some((e) => e.clip.event.victim === p.id))
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              回合
-              <select
-                value={state.round ?? ''}
-                onChange={(e) => filter({ round: e.target.value ? Number(e.target.value) : null })}
-              >
-                <option value="">全部</option>
-                {match.events.map((e) => (
-                  <option key={e.id} value={e.clip.round}>{e.clip.round}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <ul className="events">
-            {visible.map((e) => (
-              <li key={e.id}>
-                <button aria-pressed={e.id === state.eventId} onClick={() => selectEvent(e.id)}>
-                  <b>第 {e.clip.round} 回合</b>
-                  <span>
-                    {e.clip.event.killer ? `${name(e.clip.event.killer)} 击倒 ${name(e.clip.event.victim)}` : `${name(e.clip.event.victim)} 坠落`}
-                  </span>
-                  <small>{e.note}</small>
-                </button>
-              </li>
+            <p>
+              {name(clip.event.victim)}的准星转到{name(clip.event.killer!)}{result.horizontalOnly ? '所在方向' : '眼部位置'}所需的角度，两人相距 {Math.round(result.distance)} 单位。
+            </p>
+            {result.horizontalOnly && <p>眼高数据不全，这个练习只包含水平方向。</p>}
+          </>
+        ) : (
+          <p className="reason" role="status">
+            {REASONS[result.reason]}
+            {result.rightDeg !== undefined && `当时需要${turnRight(result.rightDeg)}。`}
+          </p>
+        )}
+        <div className="radius">
+          <span id="radius-label">靶子大小</span>
+          <div className="segmented" role="group" aria-labelledby="radius-label">
+            {RADII.map(([r, label]) => (
+              <button key={r} aria-pressed={settings.radiusDeg === r} onClick={() => onSettings({ ...settings, radiusDeg: r })}>
+                {label}
+              </button>
             ))}
-            {visible.length === 0 && <li className="empty">这名玩家在这个回合没有死亡记录。</li>}
-          </ul>
+          </div>
+        </div>
+        <button
+          className="primary"
+          disabled={!result.ok}
+          onClick={() => {
+            if (!result.ok) return
+            update({})
+            onLaunch({
+              drill: { ...result.drill, seed: newSeed() },
+              horizontalOnly: result.horizontalOnly,
+              from: `第 ${clip.round} 回合，${relTime(state.relMs)}`,
+            })
+          }}
+        >
+          练这个角度
+        </button>
+      </section>
+    </>
+  )
+}
+
+type Props = Omit<ViewerProps, 'clip' | 'names'> & {
+  match: ReplayMatch
+  clips: Record<string, ClipStatus>
+  onLoadClip: (eventId: string) => void
+  onExample: () => void
+}
+
+export function ReplayPage({ match, clips, onLoadClip, onExample, ...rest }: Props) {
+  const { state, onState } = rest
+  const names = useMemo(() => new Map(match.players.map((p) => [p.id, p.name])), [match.players])
+  const name = (id: string) => names.get(id) ?? id
+  const event = match.events.find((e) => e.id === state.eventId) ?? null
+  const status = event && clips[event.id]
+  const example = match.source === 'example'
+
+  const missing = event && !event.clip && !status ? event.id : null
+  useEffect(() => {
+    if (missing) onLoadClip(missing)
+  }, [missing, onLoadClip])
+
+  const matches = (f: Pick<ReplayState, 'player' | 'round'>) =>
+    match.events.filter((e) => (f.player === null || e.victim === f.player) && (f.round === null || e.round === f.round))
+  const visible = matches(state)
+  const filter = (patch: Partial<Pick<ReplayState, 'player' | 'round'>>) => {
+    const next = { ...state, ...patch }
+    const found = matches(next)
+    const keep = found.length === 0 || state.eventId === null || found.some((e) => e.id === state.eventId)
+    onState(keep ? next : { ...next, eventId: found[0]!.id, relMs: -DEFAULT_LEAD_MS })
+  }
+  const rounds = [...new Set(match.events.map((e) => e.round))]
+
+  return (
+    <div className="replay">
+      <div className="replay-head">
+        <h1>{match.title}</h1>
+        {example ? (
+          <p className="tag">程序合成的示例，不是真实比赛</p>
+        ) : (
+          <p className="tag">试验性解析，请先和游戏内回放核对方向</p>
+        )}
+        <p className="source">
+          <a href="#/import">{example ? '打开本地录像' : '换一份录像'}</a>
+          {!example && <button className="link" onClick={onExample}>回到示例局</button>}
+        </p>
+      </div>
+
+      {event?.clip ? (
+        <Viewer key={event.id} clip={event.clip} names={names} {...rest} />
+      ) : (
+        <section className="field blank" role="status">
+          {!event && <p>先在右侧选自己的名字，再选一次死亡。</p>}
+          {event && (!status || status === 'loading') && <p>正在读取第 {event.round} 回合这次死亡的轨迹……</p>}
+          {event && status && status !== 'loading' && (
+            <>
+              <p className="error">{status.message}</p>
+              <button onClick={() => onLoadClip(event.id)}>再试一次</button>
+            </>
+          )}
         </section>
-      </aside>
+      )}
+
+      <section className="deaths">
+        <h2>死亡记录</h2>
+        <div className="filters">
+          <label>
+            玩家
+            <select value={state.player ?? ''} onChange={(e) => filter({ player: e.target.value || null })}>
+              <option value="">全部</option>
+              {match.players
+                .filter((p) => match.events.some((e) => e.victim === p.id))
+                .map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+            </select>
+          </label>
+          <label>
+            回合
+            <select value={state.round ?? ''} onChange={(e) => filter({ round: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">全部</option>
+              {rounds.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <ul className="events">
+          {visible.map((e) => (
+            <li key={e.id}>
+              <button
+                aria-pressed={e.id === state.eventId}
+                onClick={() => onState({ ...state, eventId: e.id, relMs: -DEFAULT_LEAD_MS })}
+              >
+                <b>第 {e.round} 回合</b>
+                <span>{describe(e.victim, e.killer, name)}</span>
+                {e.note && <small>{e.note}</small>}
+              </button>
+            </li>
+          ))}
+          {visible.length === 0 && <li className="empty">这名玩家在这个回合没有死亡记录。</li>}
+        </ul>
+      </section>
     </div>
   )
 }
+
+const describe = (victim: string, killer: string | null, name: (id: string) => string) =>
+  killer === null ? `${name(victim)} 死于环境伤害` : killer === victim ? `${name(victim)} 自己造成` : `${name(killer)} 击倒 ${name(victim)}`

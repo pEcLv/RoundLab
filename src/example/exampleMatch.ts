@@ -1,18 +1,12 @@
 import { RAD } from '../domain/angle'
 import { cutFrames, CLIP_AFTER_MS, CLIP_BEFORE_MS } from '../domain/sample'
 import type { Frame, Pose, ReplayClip, Vec3 } from '../domain/schema'
+import type { ReplayMatch } from '../review/match'
 
 /**
  * 全部坐标与事件由本文件合成，不取自任何真实比赛或游戏地图。
  * 轨迹先给出想要的瞄准偏差，再反推朝向，界面上的角度仍由 domain 重新计算。
  */
-export type ReplayEvent = { id: string; note: string; clip: ReplayClip }
-export type ReplayMatch = {
-  synthetic: boolean
-  title: string
-  players: { id: string; name: string }[]
-  events: ReplayEvent[]
-}
 
 const HZ = 64
 const EYE = 64
@@ -61,7 +55,10 @@ const bearing = (a: Vec3, b: Vec3) => {
   return { yaw: Math.atan2(y, x) / RAD, elev: h > 0 ? Math.atan2(b[2] - a[2], h) / RAD : 0 }
 }
 
-const build = (s: Script): ReplayEvent => {
+type ExampleEvent = ReplayMatch['events'][number] & { note: string; clip: ReplayClip }
+export type ExampleMatch = Omit<ReplayMatch, 'events'> & { events: ExampleEvent[] }
+
+const build = (s: Script): ExampleEvent => {
   const baseTick = s.round * 10_000
   const toTick = (ms: number) => baseTick + Math.round((ms * HZ) / 1000)
   const frames: Frame[] = []
@@ -97,6 +94,9 @@ const build = (s: Script): ReplayEvent => {
 
   return {
     id: s.id,
+    round: s.round,
+    victim: s.victim,
+    killer: s.killer,
     note: s.note,
     clip: {
       version: 1,
@@ -108,8 +108,8 @@ const build = (s: Script): ReplayEvent => {
   }
 }
 
-export const createExampleMatch = (): ReplayMatch => ({
-  synthetic: true,
+export const createExampleMatch = (): ExampleMatch => ({
+  source: 'example',
   title: '示例局',
   players: [
     { id: 'p1', name: '青石' },

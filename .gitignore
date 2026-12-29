@@ -11,3 +11,5 @@ playwright-report/
 private-samples/
 parse-cache/
 spike/output/
+dist-tools/
+*.replay.json
