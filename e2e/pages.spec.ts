@@ -36,10 +36,11 @@ test('校准：零位移拒绝，两次不一致重来，一致后保存', async
 test('浏览器因锁定太频繁而拒绝时自动重试', async ({ page }) => {
   await page.addInitScript(() => {
     const real = Element.prototype.requestPointerLock
-    let refused = false
+    let until = 0
+    // 与实测一致：约两秒的窗口内一律拒绝
     Element.prototype.requestPointerLock = function (options) {
-      if (refused) return real.call(this, options)
-      refused = true
+      until ||= performance.now() + 2000
+      if (performance.now() >= until) return real.call(this, options)
       return Promise.reject(new DOMException('Too many pointer lock requests in a short window of time.', 'NotAllowedError'))
     }
   })

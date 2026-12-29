@@ -55,22 +55,25 @@ const acquire = async (el: HTMLElement): Promise<InputMode> => {
   return 'adjusted'
 }
 
-/** 刚按过 Esc 或连续锁定太频繁时，Chrome 会拒绝约一秒。略等再试一次，用户不必重复点击。 */
-const RETRY_MS = 1300
+/**
+ * 刚按过 Esc 或连续锁定太频繁时，Chrome 会拒绝一到两秒。依次再等这几段时间重试，用户不必重复点击。
+ * 总时长要短于 5 秒：再久，那次点击就不再算用户手势，请求必定被拒。
+ */
+const RETRY_WAITS_MS = [1300, 1300, 1600]
 
 export const lockPointer = async (el: HTMLElement): Promise<LockResult> => {
   if (!('requestPointerLock' in el)) return { ok: false, message: '这个浏览器不支持锁定鼠标，请用桌面版 Chrome 或 Edge。' }
-  for (const last of [false, true]) {
+  for (const wait of [...RETRY_WAITS_MS, null]) {
     try {
       return { ok: true, input: await acquire(el) }
     } catch (e) {
       // 页面只给出可操作的提示，浏览器的原话留在控制台，便于用户反馈和自动检查定位。
       console.warn('pointer lock refused:', errorName(e), e instanceof Error ? e.message : e)
-      if (last || !['NotAllowedError', 'SecurityError'].includes(errorName(e))) break
-      await new Promise((r) => setTimeout(r, RETRY_MS))
+      if (wait === null || !['NotAllowedError', 'SecurityError'].includes(errorName(e))) break
+      await new Promise((r) => setTimeout(r, wait))
     }
   }
-  return { ok: false, message: '浏览器没有锁定鼠标，请等一两秒再点一次。' }
+  return { ok: false, message: '浏览器没有锁定鼠标，请等几秒再点一次。' }
 }
 
 export const unlockPointer = (): void => {
