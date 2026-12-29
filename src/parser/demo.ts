@@ -57,7 +57,7 @@ export const explain = (e: unknown): DemoProblem => {
   if (e instanceof DemoProblem) return e
   const detail = e instanceof Error ? e.message : String(e)
   if (/EndsEarly|OutOfBytes/i.test(detail)) return new DemoProblem('录像不完整，可能没有下载完或被截断。', detail)
-  if (/IllegalPathOp|EntityNotFound|NoDecoder|ClassMapper|ClassNotFound|UnknownDemoCmd|Malformed/i.test(detail))
+  if (/IllegalPathOp|EntityNotFound|NoDecoder|ClassMapper|ClassNotFound|UnknownDemoCmd|Malformed|out of bounds|unreachable/i.test(detail))
     return new DemoProblem('解析器读不懂这份录像，它可能来自更新的游戏版本，也可能已经损坏。', detail)
   if (/memory|allocation|Array buffer/i.test(detail)) return new DemoProblem('内存不够，读不下这份录像。', detail)
   return new DemoProblem('解析器中途出错，没能读完这份录像。', detail)

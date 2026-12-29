@@ -45,12 +45,13 @@ describe('成绩历史', () => {
     key, at, conditions, drill: d, summary: d ? summarizeAngle([{ outcome: 'timeout' }]) : summarizeWarmup(at, 1),
   })
   it('没有 IndexedDB 时退化为内存，仍能对比上一次', async () => {
-    expect(await saveResult(result('w', 1, null))).toBeNull()
-    expect(await saveResult(result('a', 2))).toBeNull()
-    expect(await saveResult(result('w', 3, null))).toMatchObject({ shots: 1 })
-    expect((await listResults()).map((r) => r.at)).toEqual([1, 2, 3])
-    await clearResults()
-    expect(await listResults()).toEqual([])
+    expect(await saveResult(result('w', 1, null))).toEqual({ prev: null, saved: false })
+    expect(await saveResult(result('a', 2))).toEqual({ prev: null, saved: false })
+    expect(await saveResult(result('w', 3, null))).toMatchObject({ prev: { shots: 1 }, saved: false })
+    const { results, readable } = await listResults()
+    expect([results.map((r) => r.at), readable]).toEqual([[1, 2, 3], false])
+    await expect(clearResults()).rejects.toThrow()
+    expect((await listResults()).results).toEqual([])
   })
   it('按条件分组，最近练过的在前', () => {
     const groups = groupResults([result('a', 1), result('b', 2), result('a', 3)])

@@ -204,7 +204,8 @@ function Viewer({ clip, names, state: saved, settings, onState, onSettings, onLa
           disabled={!result.ok}
           onClick={() => {
             if (!result.ok) return
-            update({})
+            // 播放中文字比画布晚最多 100 毫秒，以生成练习的那一刻为准返回
+            update({ relMs: state.relMs })
             onLaunch({
               drill: { ...result.drill, seed: newSeed() },
               back: { route: 'replay', label: `回到第 ${clip.round} 回合，${relTime(state.relMs)}` },
@@ -233,6 +234,9 @@ export function ReplayPage({ match, clips, onLoadClip, onExample, ...rest }: Pro
   const event = match.events.find((e) => e.id === state.eventId) ?? null
   const status = event && clips[event.id]
   const example = match.source === 'example'
+
+  /** 点选死亡时递增。重选同一次也要重建画面，否则时间轴留在旧位置。 */
+  const [picks, setPicks] = useState(0)
 
   const missing = event && !event.clip && !status ? event.id : null
   useEffect(() => {
@@ -267,7 +271,7 @@ export function ReplayPage({ match, clips, onLoadClip, onExample, ...rest }: Pro
       </div>
 
       {event?.clip ? (
-        <Viewer key={event.id} clip={event.clip} names={names} {...rest} />
+        <Viewer key={`${event.id}/${picks}`} clip={event.clip} names={names} {...rest} />
       ) : (
         <section className="field blank" role="status">
           {!event && <p>先在右侧选自己的名字，再选一次死亡。</p>}
@@ -310,7 +314,10 @@ export function ReplayPage({ match, clips, onLoadClip, onExample, ...rest }: Pro
             <li key={e.id}>
               <button
                 aria-pressed={e.id === state.eventId}
-                onClick={() => onState({ ...state, eventId: e.id, relMs: -DEFAULT_LEAD_MS })}
+                onClick={() => {
+                  setPicks(picks + 1)
+                  onState({ ...state, eventId: e.id, relMs: -DEFAULT_LEAD_MS })
+                }}
               >
                 <b>第 {e.round} 回合</b>
                 <span>{describe(e.victim, e.killer, name)}</span>

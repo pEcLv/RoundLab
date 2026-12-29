@@ -9,11 +9,16 @@ export type ImportStatus =
   | { at: 'idle' }
   | { at: 'running'; stage: OpenStage | 'checking' }
   | { at: 'cancelled' }
+  /** 读完时用户已离开导入页，等他自己打开。 */
+  | { at: 'ready'; match: ReplayMatch }
   | { at: 'error'; message: string; detail: string }
 export type ClipStatus = 'loading' | { message: string; detail: string }
 
-/** 当前比赛、回放位置与导入任务。换文件即终止旧任务，旧轨迹也一并丢弃。 */
-export const useMatch = (onOpened: () => void) => {
+/**
+ * 当前比赛、回放位置与导入任务。换文件即终止旧任务，旧轨迹也一并丢弃。
+ * canOpen 返回假时，读完的录像先放着，不打断用户正在做的事。
+ */
+export const useMatch = (canOpen: () => boolean, onOpened: () => void) => {
   const [match, setMatch] = useState<ReplayMatch>(createExampleMatch)
   const [replay, setReplay] = useState<ReplayState>(() => initialReplayState(match))
   const [status, setStatus] = useState<ImportStatus>({ at: 'idle' })
@@ -42,6 +47,15 @@ export const useMatch = (onOpened: () => void) => {
     show(createExampleMatch())
   }, [stop, show])
 
+  const accept = useCallback(
+    (m: ReplayMatch) => {
+      setStatus({ at: 'idle' })
+      show(m)
+      onOpened()
+    },
+    [show, onOpened],
+  )
+
   const open = useCallback(
     async (file: File) => {
       showExample()
@@ -54,9 +68,8 @@ export const useMatch = (onOpened: () => void) => {
         client.current = c
         const m = await c.open(file, kind)
         if (id !== job.current) return
-        setStatus({ at: 'idle' })
-        show(m)
-        onOpened()
+        if (canOpen()) accept(m)
+        else setStatus({ at: 'ready', match: m })
       } catch (e) {
         if (id !== job.current) return
         stop()
@@ -64,7 +77,7 @@ export const useMatch = (onOpened: () => void) => {
         setStatus({ at: 'error', message: p.message, detail: p.detail })
       }
     },
-    [showExample, show, stop, onOpened],
+    [showExample, accept, stop, canOpen],
   )
 
   const cancel = useCallback(() => {
@@ -91,5 +104,5 @@ export const useMatch = (onOpened: () => void) => {
     }
   }, [])
 
-  return { match, replay, setReplay, status, clips, open, cancel, loadClip, showExample }
+  return { match, replay, setReplay, status, clips, open, accept, cancel, loadClip, showExample }
 }

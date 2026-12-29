@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { newSeed } from './domain/random'
 import type { Launch } from './pages/DrillPage'
 import { ChallengePage } from './pages/ChallengePage'
@@ -17,6 +17,11 @@ const DrillPage = lazy(() => import('./pages/DrillPage').then((m) => ({ default:
 // 解析实验只在开发服务器里提供，生产构建不包含解析器。
 const ParserLab = import.meta.env.DEV ? lazy(() => import('./pages/ParserLabPage')) : null
 
+const onImportPage = () => currentRoute() === 'import'
+const openReplay = () => goTo('replay')
+/** 训练时不显示提示条，免得画面跳动。 */
+const TRAINING = ['warmup', 'drill']
+
 const NAV = [
   ['warmup', '热身'],
   ['replay', '复盘'],
@@ -27,7 +32,7 @@ const NAV = [
 export function App() {
   const [route, setRoute] = useState(currentRoute)
   const [settings, setSettings] = useState(loadSettings)
-  const review = useMatch(useCallback(() => goTo('replay'), []))
+  const review = useMatch(onImportPage, openReplay)
   const [launch, setLaunch] = useState<Launch | null>(null)
 
   useEffect(() => {
@@ -43,6 +48,8 @@ export function App() {
     setSettings(s)
     saveSettings(s)
   }
+
+  const ready = review.status.at === 'ready' ? review.status.match : null
 
   const start = (l: Launch) => {
     setLaunch(l)
@@ -97,6 +104,12 @@ export function App() {
           ))}
         </nav>
       </header>
+      {ready && !TRAINING.includes(route) && (
+        <div className="notice ready" role="status">
+          <span>录像已读完。</span>
+          <button onClick={() => review.accept(ready)}>打开录像</button>
+        </div>
+      )}
       <main key={route} data-route={route || 'home'}>
         <Suspense fallback={<p>载入中</p>}>{page()}</Suspense>
       </main>

@@ -33,6 +33,7 @@ export const REASONS = {
   player_dead: '所选时间玩家已经死亡，请选死亡之前的时间。',
   player_missing: '所选时间没有该玩家的位置数据。',
   killer_missing: '所选时间没有击杀者的位置数据。',
+  killer_dead: '所选时间击杀者已经死亡（例如死后燃烧弹才造成伤害），没有可瞄准的对手。请选更早的时间。',
   no_yaw: '所选时间没有该玩家的水平朝向，算不出角度。',
   overlap: '双方水平位置几乎重合，水平角度没有意义。',
   bad_number: '这一帧的坐标或角度不是有效数值。',
@@ -66,6 +67,7 @@ export const createDrill = (clip: ReplayClip, tMs: number, opts: DrillOptions): 
   if (!me) return { ok: false, reason: 'player_missing' }
   if (!me.alive) return { ok: false, reason: 'player_dead' }
   if (!foe) return { ok: false, reason: 'killer_missing' }
+  if (!foe.alive) return { ok: false, reason: 'killer_dead' }
   if (me.yawDeg === undefined) return { ok: false, reason: 'no_yaw' }
 
   // 眼高或俯仰不全时退回双方位置，只练水平方向。

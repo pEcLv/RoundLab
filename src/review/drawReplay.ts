@@ -39,12 +39,14 @@ export const drawReplay = (
   g.fillStyle = C.bg
   g.fillRect(0, 0, w, h)
 
-  const step = 100
+  // 范围很大时放宽网格，避免画出成千条挤在一起的线
+  let step = 100
+  while (step * k < 8) step *= 5
   const left = Math.ceil((bounds.cx - w / 2 / k) / step) * step
   const bottom = Math.ceil((bounds.cy - h / 2 / k) / step) * step
   g.lineWidth = 1
   const rule = (v: number, vertical: boolean) => {
-    g.strokeStyle = v % 500 === 0 ? C.gridStrong : C.grid
+    g.strokeStyle = v % (step * 5) === 0 ? C.gridStrong : C.grid
     g.beginPath()
     const p = Math.round(vertical ? px(v) : py(v)) + 0.5
     if (vertical) g.moveTo(p, 0), g.lineTo(p, h)

@@ -74,47 +74,48 @@ const withStore = async <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) =>
   }
 }
 
-// 隐私模式或配额已满时 IndexedDB 不可用，退化为只在本次打开期间有效。
-let memory: StoredResult[] | null = null
+/** 没写进 IndexedDB 的成绩，只在本次打开期间有效。每次仍先试数据库，偶发错误不会让后面的成绩都丢掉。 */
+let unsaved: StoredResult[] = []
 
-/** 按时间从旧到新。损坏或旧格式的条目跳过。 */
-export const listResults = async (): Promise<StoredResult[]> => {
-  if (memory) return [...memory]
+export const UNSAVED = '这次成绩没能存进浏览器，关闭页面后会丢失。可能是无痕模式或存储空间已满。'
+
+/** 按时间从旧到新。损坏或旧格式的条目跳过。readable 为假时只有本次打开后的成绩。 */
+export const listResults = async (): Promise<{ results: StoredResult[]; readable: boolean }> => {
+  let rows: unknown[] = []
+  let readable = true
   try {
-    const rows = await withStore('readonly', (s) => request(s.getAll()))
-    return rows.flatMap((r) => {
-      const p = resultSchema.safeParse(r)
-      return p.success ? [p.data] : []
-    })
+    rows = await withStore('readonly', (s) => request(s.getAll()))
   } catch {
-    memory = []
-    return []
+    readable = false
   }
+  const saved = rows.flatMap((r) => {
+    const p = resultSchema.safeParse(r)
+    return p.success ? [p.data] : []
+  })
+  return { results: [...saved, ...unsaved].sort((a, b) => a.at - b.at), readable }
 }
 
-/** 存入新成绩，返回同条件下的上一次成绩。 */
-export const saveResult = async (result: StoredResult): Promise<Summary | null> => {
-  const all = await listResults()
-  const prev = all.findLast((r) => r.key === result.key)?.summary ?? null
-  if (memory) {
-    memory = [...memory, result].slice(-MAX_RESULTS)
-    return prev
-  }
+/** 存入新成绩。prev 是同条件下的上一次成绩，saved 为假表示没能写入数据库。 */
+export const saveResult = async (result: StoredResult): Promise<{ prev: Summary | null; saved: boolean }> => {
+  const { results } = await listResults()
+  const prev = results.findLast((r) => r.key === result.key)?.summary ?? null
   try {
     await withStore('readwrite', async (s) => {
       await request(s.add(result))
       const keys = await request(s.getAllKeys())
       for (const k of keys.slice(0, -MAX_RESULTS)) s.delete(k)
     })
+    return { prev, saved: true }
   } catch {
-    memory = [...all, result]
+    unsaved = [...unsaved, result].slice(-MAX_RESULTS)
+    return { prev, saved: false }
   }
-  return prev
 }
 
+/** 数据库清不掉时抛错，由界面如实告知。 */
 export const clearResults = async (): Promise<void> => {
-  if (memory) memory = []
-  else await withStore('readwrite', (s) => request(s.clear()))
+  unsaved = []
+  await withStore('readwrite', (s) => request(s.clear()))
 }
 
 export type ResultGroup = { key: string; drill: Drill | null; conditions: Conditions; results: StoredResult[] }
