@@ -64,6 +64,8 @@ export const lockPointer = async (el: HTMLElement): Promise<LockResult> => {
     try {
       return { ok: true, input: await acquire(el) }
     } catch (e) {
+      // 页面只给出可操作的提示，浏览器的原话留在控制台，便于用户反馈和自动检查定位。
+      console.warn('pointer lock refused:', errorName(e), e instanceof Error ? e.message : e)
       if (last || !['NotAllowedError', 'SecurityError'].includes(errorName(e))) break
       await new Promise((r) => setTimeout(r, RETRY_MS))
     }

@@ -9,6 +9,8 @@ test('生产构建里没有解析实验页', async ({ page }) => {
 
 test('校准：零位移拒绝，两次不一致重来，一致后保存', async ({ page }) => {
   await isolateMovement(page)
+  // 锁定被拒的原因只在控制台里，失败时要能从日志看到
+  page.on('console', (m) => m.type() === 'warning' && console.log(m.text()))
   await page.goto('/#/settings')
   const pad = page.getByTestId('pad')
   const swipe = async (label: string, dx: number) => {

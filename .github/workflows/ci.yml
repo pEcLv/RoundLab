@@ -30,3 +30,6 @@ jobs:
       - run: pnpm test:e2e
       # 真实鼠标位移只能在有界面模式下验证
       - run: xvfb-run -a -s "-screen 0 1600x1000x24" pnpm test:input
+      # 失败时把页面快照打进日志，不必下载附件
+      - if: failure()
+        run: find test-results -name error-context.md -exec cat {} + || true

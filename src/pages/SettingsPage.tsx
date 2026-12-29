@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { fovFromHorizontal } from '../domain/angle'
 import { gainFromTurn, verifyTurn } from '../domain/calibration'
 import type { InputMode } from '../domain/score'
@@ -38,7 +38,8 @@ function Calibration({ settings, onChange }: Props) {
   const finishRef = useRef(finish)
   finishRef.current = finish
 
-  useEffect(() => {
+  // 界面一显示「正在记录」就要能收到点击，普通 effect 会晚一拍，漏掉紧跟着的那次按下。
+  useLayoutEffect(() => {
     if (!active) return
     const el = pad.current
     let ended = false
