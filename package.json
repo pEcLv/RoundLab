@@ -1,0 +1,39 @@
+{
+  "name": "roundlab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test --trace off",
+    "check": "pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e",
+    "spike:node": "node spike/node-probe.mjs",
+    "test:input": "playwright test --headed --workers=1 --trace off e2e/input.spec.ts"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "0.188.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@laihoe/demoparser2": "0.42.3",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "0.188.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
