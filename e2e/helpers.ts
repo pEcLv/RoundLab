@@ -52,3 +52,25 @@ export const fire = async (page: Page) => {
   await page.mouse.down()
   await page.mouse.up()
 }
+
+/**
+ * 打完十次。null 表示等到超时，数值为水平方向故意偏出的度数。
+ * 瞄准与开枪在页面内逐帧等待亮靶后执行，避免测试进程往返太慢撞上 2 秒超时。
+ */
+export const tenShots = async (page: Page, right: number, up: number, plan: (number | null)[]) => {
+  for (const [i, off] of plan.entries()) {
+    await page.waitForFunction(
+      ([label, dx, dy]) => {
+        const live = document.querySelector('.stage')?.getAttribute('data-phase') === 'live'
+        if (!live || !document.querySelector('.hud')?.textContent?.includes(label)) return false
+        if (dx === null) return true
+        document.dispatchEvent(new MouseEvent('mousemove', { movementX: dx, movementY: dy }))
+        document.dispatchEvent(new MouseEvent('mousedown', { button: 0 }))
+        document.dispatchEvent(new MouseEvent('mouseup', { button: 0 }))
+        return true
+      },
+      [`第 ${i + 1} / 10 次`, off === null ? null : (right + off) / GAIN, -up / GAIN] as const,
+      { polling: 'raf', timeout: 8000 },
+    )
+  }
+}

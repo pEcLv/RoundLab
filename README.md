@@ -2,7 +2,7 @@
 
 浏览器里的转枪练习与回放复盘。从回放里选一次死亡，算出当时准星与对手的角度差，在原创靶场里把同一个角度打十次，再回到原来的时间点。
 
-热身、示例局复盘和本地录像导入都已接通。**录像解析还没有用真实录像核对过**，导入结果请先和游戏内回放比对方向。产品规划见 [docs/PRODUCT.md](docs/PRODUCT.md)，任务与验收见 [BUILD.md](BUILD.md)。
+热身、示例局复盘和本地录像导入都已接通。**录像解析还没有用真实录像核对过**，导入结果请先和游戏内回放比对方向。成绩存在本机，角度可以导出成匿名的挑战文件给别人练。
 
 ## 运行
 
@@ -39,7 +39,7 @@ pnpm build && pnpm test:e2e            # 端到端测试，跑的是构建结果
 pnpm test:input                        # 会打开窗口，检查真实鼠标位移
 ```
 
-`pnpm check` 依次执行类型检查、单元测试、构建和端到端测试。自动化测不了的项目在[手测清单](docs/manual-test.md)。
+`pnpm check` 依次执行类型检查、单元测试、构建、产物检查和端到端测试，GitHub Actions 会在每个 PR 上做同样的检查。自动化测不了的项目在[手测清单](docs/manual-test.md)。
 
 ## 目录
 
@@ -50,7 +50,7 @@ pnpm test:input                        # 会打开窗口，检查真实鼠标位
 | `src/review` | 2D 回放绘制、回放位置与导入状态 |
 | `src/example` | 程序合成的示例局 |
 | `src/parser` | 录像适配层与导入 Worker。解析实验页只在开发服务器中出现 |
-| `src/storage` | 本机设置与成绩摘要 |
+| `src/storage` | 本机设置与成绩历史 |
 | `tests`、`e2e` | 单元测试与浏览器测试 |
 | `tools` | 本地转换工具 |
 | `spike` | Node 版解析器的检查脚本 |
@@ -66,10 +66,18 @@ pnpm test:input                        # 会打开窗口，检查真实鼠标位
 
 ## 贡献
 
-- 计算规则先写测试，再接页面。改动计分或命中规则时递增 `src/domain/score.ts` 里的 `RULES_VERSION`。
-- 只提交自己创作或许可明确的内容。不要提交游戏地图、模型、贴图、音效、赛事录像或参考产品的素材。
-- 不要在 Issue 或提交里附上原始录像、玩家身份或含本机路径的日志。
+流程与内容要求见 [CONTRIBUTING.md](CONTRIBUTING.md)。计算规则先写测试，不要提交游戏素材、录像或玩家身份。
 
-许可证尚未选定，规划建议代码用 MIT。选定前请先开 Issue 讨论再贡献代码。
+## 文档
+
+- [支持范围与已知限制](docs/support.md)
+- [隐私说明](docs/privacy.md)
+- [自行部署](docs/deploy.md)
+- [产品规划](docs/PRODUCT.md)、[任务与验收](BUILD.md)
+- 交付记录：[M0 实验](docs/spike.md)、[M1](docs/m1-report.md)、[M2](docs/m2-report.md)、[M3](docs/m3-report.md)
+
+## 许可
+
+代码使用 [MIT 许可](LICENSE)，第三方组件见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 本项目独立开发，与 Valve 及任何参考产品无隶属关系。

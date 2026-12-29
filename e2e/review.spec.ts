@@ -1,31 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { fire, GAIN, lockAndStart, stage, watch } from './helpers'
+import { fire, lockAndStart, stage, tenShots, watch } from './helpers'
 
 const card = (page: Page) => page.getByTestId('drill-card')
 const time = (page: Page) => page.getByTestId('time')
 const practice = (page: Page) => page.getByRole('button', { name: '练这个角度' })
-
-/**
- * 打完十次。null 表示等到超时，数值为水平方向故意偏出的度数。
- * 瞄准与开枪在页面内逐帧等待亮靶后执行，避免测试进程往返太慢撞上 2 秒超时。
- */
-const tenShots = async (page: Page, right: number, up: number, plan: (number | null)[]) => {
-  for (const [i, off] of plan.entries()) {
-    await page.waitForFunction(
-      ([label, dx, dy]) => {
-        const live = document.querySelector('.stage')?.getAttribute('data-phase') === 'live'
-        if (!live || !document.querySelector('.hud')?.textContent?.includes(label)) return false
-        if (dx === null) return true
-        document.dispatchEvent(new MouseEvent('mousemove', { movementX: dx, movementY: dy }))
-        document.dispatchEvent(new MouseEvent('mousedown', { button: 0 }))
-        document.dispatchEvent(new MouseEvent('mouseup', { button: 0 }))
-        return true
-      },
-      [`第 ${i + 1} / 10 次`, off === null ? null : (right + off) / GAIN, -up / GAIN] as const,
-      { polling: 'raf', timeout: 8000 },
-    )
-  }
-}
 
 test('示例局：选死亡、拖动回放、十次转枪、看结果、回到原时间', async ({ page }) => {
   test.setTimeout(90_000)
@@ -79,10 +57,33 @@ test('示例局：选死亡、拖动回放、十次转枪、看结果、回到�
   await expect(page.getByRole('button', { name: /第 3 回合/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: '2×' })).toHaveAttribute('aria-pressed', 'true')
 
-  // 成绩里不留下回合、玩家或时间点
-  const stored = await page.evaluate(() => localStorage.getItem('roundlab.results.v1'))
-  expect(Object.keys(JSON.parse(stored!)[0]).sort()).toEqual(['at', 'key', 'summary'])
-  expect(stored).not.toMatch(/p[1-4]|白桦|回合/)
+  // 成绩里不留下回合、玩家或时间点，刷新后仍在，并可从历史再练
+  const stored = await page.evaluate(
+    () =>
+      new Promise<object[]>((resolve) => {
+        const open = indexedDB.open('roundlab')
+        open.onsuccess = () => {
+          const all = open.result.transaction('results').objectStore('results').getAll()
+          all.onsuccess = () => {
+            open.result.close()
+            resolve(all.result)
+          }
+        }
+      }),
+  )
+  expect(stored).toHaveLength(2)
+  expect(Object.keys(stored[0]!).sort()).toEqual(['at', 'conditions', 'drill', 'key', 'summary'])
+  expect(JSON.stringify(stored)).not.toMatch(/"p[1-4]"|白桦|回合|原创/)
+  await page.goto('/#/history')
+  await page.reload()
+  await expect(page.locator('tbody tr')).toHaveCount(2)
+  await expect(page.locator('tbody tr').first()).toContainText('80%')
+  await page.getByRole('button', { name: '再练这个角度' }).click()
+  await expect(page.locator('.stage h1')).toContainText(`${side === '右' ? '向右' : '向左'} ${right}°`)
+  await page.goto('/#/history')
+  await page.getByRole('button', { name: '清空所有成绩' }).click()
+  await page.getByRole('button', { name: '确认清空' }).click()
+  await expect(page.getByText('还没有成绩')).toBeVisible()
   verify()
 })
 

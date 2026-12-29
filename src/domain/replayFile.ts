@@ -20,6 +20,9 @@ export const parseReplayFile = (text: string): ReplayFile | null => {
   }
 }
 
+export const serializeReplayFile = (clips: ReplayClip[]): string =>
+  JSON.stringify({ kind: 'roundlab-replay', version: 1, clips } satisfies ReplayFile)
+
 /** 精简片段的帧间隔。必须小于取样允许的 100 ms，否则精简后就不能生成练习。 */
 const THIN_MS = 60
 // 加 0 把 -0 变成 0

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fovFromHorizontal } from '../domain/angle'
 import { newSeed } from '../domain/random'
+import { serializeReplayFile, thinClip } from '../domain/replayFile'
 import { createDrill, DEFAULT_LEAD_MS, frameAt, MAX_SAMPLE_GAP_MS, REASONS } from '../domain/sample'
 import type { ReplayClip } from '../domain/schema'
 import { clipBounds, drawReplay } from '../review/drawReplay'
@@ -8,6 +9,7 @@ import type { ReplayMatch } from '../review/match'
 import type { ReplayState } from '../review/state'
 import type { ClipStatus } from '../review/useMatch'
 import type { Settings } from '../storage/local'
+import { downloadText } from '../ui/download'
 import { relTime, roundTime, turnRight, turnUp } from '../ui/format'
 import type { Launch } from './DrillPage'
 
@@ -198,20 +200,20 @@ function Viewer({ clip, names, state: saved, settings, onState, onSettings, onLa
           </div>
         </div>
         <button
-          className="primary"
+          className="primary needs-mouse"
           disabled={!result.ok}
           onClick={() => {
             if (!result.ok) return
             update({})
             onLaunch({
               drill: { ...result.drill, seed: newSeed() },
-              horizontalOnly: result.horizontalOnly,
-              from: `第 ${clip.round} 回合，${relTime(state.relMs)}`,
+              back: { route: 'replay', label: `回到第 ${clip.round} 回合，${relTime(state.relMs)}` },
             })
           }}
         >
           练这个角度
         </button>
+        <p className="coarse-only">手机上只能查看，练习需要电脑和鼠标。</p>
       </section>
     </>
   )
@@ -260,6 +262,7 @@ export function ReplayPage({ match, clips, onLoadClip, onExample, ...rest }: Pro
         <p className="source">
           <a href="#/import">{example ? '打开本地录像' : '换一份录像'}</a>
           {!example && <button className="link" onClick={onExample}>回到示例局</button>}
+          {!example && event?.clip && <ExportClip clip={event.clip} />}
         </p>
       </div>
 
@@ -319,6 +322,26 @@ export function ReplayPage({ match, clips, onLoadClip, onExample, ...rest }: Pro
         </ul>
       </section>
     </div>
+  )
+}
+
+/** 把一段轨迹带到手机上看。真实录像的内容只在用户主动点击并确认后导出。 */
+function ExportClip({ clip }: { clip: ReplayClip }) {
+  const [asking, setAsking] = useState(false)
+  if (!asking) return <button className="link" onClick={() => setAsking(true)}>导出这一段</button>
+  return (
+    <>
+      <span>含地图、回合与坐标，不含名字。</span>
+      <button
+        className="link"
+        onClick={() => {
+          downloadText('roundlab-clip.replay.json', serializeReplayFile([thinClip(clip)]))
+          setAsking(false)
+        }}
+      >
+        确认导出
+      </button>
+    </>
   )
 }
 

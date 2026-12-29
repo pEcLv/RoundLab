@@ -1,0 +1,32 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      # 版本取自 package.json 的 packageManager
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm check:dist
+      - run: pnpm build:tools
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      # 真实鼠标位移只能在有界面模式下验证
+      - run: xvfb-run -a -s "-screen 0 1600x1000x24" pnpm test:input

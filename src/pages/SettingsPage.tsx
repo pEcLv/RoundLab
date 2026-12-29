@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fovFromHorizontal } from '../domain/angle'
 import { gainFromTurn, verifyTurn } from '../domain/calibration'
 import type { InputMode } from '../domain/score'
-import { clearResults, countResults, CROSSHAIR_COLORS, DEFAULT_SETTINGS, type Settings } from '../storage/local'
+import { CROSSHAIR_COLORS, DEFAULT_SETTINGS, type Settings } from '../storage/local'
 import { lockPointer, unlockPointer } from '../trainer/pointer'
 import { Crosshair } from '../ui/Crosshair'
 
@@ -117,7 +117,6 @@ function Calibration({ settings, onChange }: Props) {
 }
 
 export function SettingsPage({ settings, onChange }: Props) {
-  const [saved, setSaved] = useState(countResults)
   const { crosshair } = settings
   const setCross = (patch: Partial<Settings['crosshair']>) => onChange({ ...settings, crosshair: { ...crosshair, ...patch } })
   const slider = (label: string, value: number, min: number, max: number, set: (v: number) => void, unit = '') => (
@@ -142,6 +141,7 @@ export function SettingsPage({ settings, onChange }: Props) {
           训练画面固定 16:9，对应垂直 {fovFromHorizontal(settings.hFovDeg).v.toFixed(1)}°。4:3 下的水平 90° 换算到 16:9 约为 106.26°。
         </p>
         <button onClick={() => onChange({ ...settings, hFovDeg: DEFAULT_SETTINGS.hFovDeg })}>恢复 106.26°</button>
+        <p className="hint">更改校准或 FOV 后，新旧成绩会分开对比。</p>
       </section>
       <section>
         <h2>准星</h2>
@@ -166,21 +166,6 @@ export function SettingsPage({ settings, onChange }: Props) {
             {slider('粗细', crosshair.thickness, 1, 5, (thickness) => setCross({ thickness }))}
           </div>
         </div>
-      </section>
-      <section>
-        <h2>本机成绩</h2>
-        <p>
-          保存了 {saved} 组成绩，用于和下一次对比。更改校准或 FOV 后，新旧成绩会分开计算。
-        </p>
-        <button
-          disabled={saved === 0}
-          onClick={() => {
-            clearResults()
-            setSaved(0)
-          }}
-        >
-          清空成绩
-        </button>
       </section>
     </div>
   )

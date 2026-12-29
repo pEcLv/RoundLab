@@ -3,7 +3,8 @@ import { goTo } from '../ui/route'
 import { newSeed } from '../domain/random'
 import { warmupKey, type WarmupSummary } from '../domain/score'
 import { WarmupSession } from '../domain/session'
-import { saveResult, type Settings } from '../storage/local'
+import { saveResult } from '../storage/history'
+import type { Settings } from '../storage/local'
 import { TrainerStage, type RunInfo } from '../trainer/TrainerStage'
 import { percent, signed } from '../ui/format'
 import { Conditions } from './Conditions'
@@ -78,7 +79,10 @@ export function WarmupPage({ settings }: { settings: Settings }) {
       onDone={(s, info) => {
         const summary = s.summary()
         const conditions = { degPerCount: settings.degPerCount, hFovDeg: settings.hFovDeg, input: info.input }
-        setDone({ summary, prev: saveResult(warmupKey(s.seed, conditions), summary) as WarmupSummary | null, info })
+        const key = warmupKey(s.seed, conditions)
+        void saveResult({ key, at: Date.now(), conditions, summary, drill: null }).then((prev) =>
+          setDone({ summary, prev: prev as WarmupSummary | null, info }),
+        )
       }}
       onQuit={() => goTo('')}
     />

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { fakeDemo } from './fakeDemo'
 
 test('生产构建里没有解析实验页', async ({ page }) => {
   await page.goto('/#/lab')
@@ -33,10 +34,24 @@ test('直接打开练习页时引导回示例局', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '还没有选好角度' })).toBeVisible()
 })
 
-for (const route of ['', 'warmup', 'replay', 'settings', 'import'])
+for (const route of ['', 'warmup', 'replay', 'settings', 'import', 'history', 'challenge'])
   test(`手机宽度不横向溢出：/${route}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(`/#/${route}`)
     await expect(page.locator('h1')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   })
+
+test('部署在子路径下，资源、Worker 与刷新都正常', async ({ page }) => {
+  const missing: string[] = []
+  page.on('response', (r) => r.status() >= 400 && missing.push(r.url()))
+  await page.goto('http://127.0.0.1:4174/some/path/#/import')
+  await page.reload()
+  await page.getByLabel('选择文件').setInputFiles({ name: 'a.dem', mimeType: '', buffer: fakeDemo() })
+  await expect(page.getByRole('alert')).toContainText('没有读到死亡事件')
+  await page.getByRole('link', { name: '热身' }).click()
+  await expect(page.getByRole('button', { name: '锁定鼠标并开始' })).toBeVisible()
+  const notice = await page.request.get('http://127.0.0.1:4174/some/path/THIRD_PARTY_NOTICES.txt')
+  expect(await notice.text()).toContain('three.js authors')
+  expect(missing).toEqual([])
+})

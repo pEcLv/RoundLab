@@ -4,13 +4,16 @@ import { newSeed } from '../domain/random'
 import type { Drill } from '../domain/schema'
 import { angleKey, compareAngle, type AngleSummary, type Trial } from '../domain/score'
 import { AngleSession } from '../domain/session'
-import { saveResult, type Settings } from '../storage/local'
+import { exportChallenge } from '../domain/challenge'
+import { saveResult } from '../storage/history'
+import type { Settings } from '../storage/local'
 import { TrainerStage, type RunInfo } from '../trainer/TrainerStage'
-import { biasRight, biasUp, ms, percent, signed, turnRight, turnUp } from '../ui/format'
+import { downloadText } from '../ui/download'
+import { biasRight, biasUp, drillTitle, ms, percent, signed } from '../ui/format'
 import { Conditions } from './Conditions'
 
-/** from 只用于界面返回提示，不进入 Drill 与成绩存储。 */
-export type Launch = { drill: Drill; horizontalOnly: boolean; from: string }
+/** back 只用于界面返回，不进入 Drill 与成绩存储。 */
+export type Launch = { drill: Drill; back: { route: string; label: string } }
 type Done = { summary: AngleSummary; trials: Trial[]; prev: AngleSummary | null; info: RunInfo }
 
 const OUTCOME = { hit: '命中', miss: '脱靶', timeout: '超时' }
@@ -53,7 +56,7 @@ export function DrillPage({ launch, settings }: { launch: Launch | null; setting
     return (
       <div className="narrow">
         <h1>还没有选好角度</h1>
-        <p>练习要从回放里的一次死亡生成。刷新页面后也需要重新选一次。</p>
+        <p>练习要从回放里的一次死亡生成，也可以打开别人给的挑战文件。刷新页面后需要重新选一次。</p>
         <a className="button primary" href="#/replay">
           去复盘
         </a>
@@ -61,7 +64,7 @@ export function DrillPage({ launch, settings }: { launch: Launch | null; setting
     )
 
   const { drill } = launch
-  const title = launch.horizontalOnly ? `${turnRight(drill.rightDeg)}（仅水平）` : `${turnRight(drill.rightDeg)}，${turnUp(drill.upDeg)}`
+  const title = drillTitle(drill)
 
   if (done) {
     const { summary: s, trials, prev, info } = done
@@ -113,9 +116,10 @@ export function DrillPage({ launch, settings }: { launch: Launch | null; setting
           >
             再练十次
           </button>
-          <a className="button" href="#/replay">
-            回到{launch.from}
+          <a className="button" href={`#/${launch.back.route}`}>
+            {launch.back.label}
           </a>
+          <button onClick={() => downloadText('roundlab-challenge.json', exportChallenge(drill))}>导出挑战文件</button>
         </div>
         <p className="hint">耗时从靶出现算到点击，包含显示与鼠标延迟，不等于比赛里的反应时间。</p>
         <Conditions settings={settings} info={info} />
@@ -141,10 +145,12 @@ export function DrillPage({ launch, settings }: { launch: Launch | null; setting
       onDone={(s, info) => {
         const summary = s.summary()
         const conditions = { degPerCount: settings.degPerCount, hFovDeg: settings.hFovDeg, input: info.input }
-        const prev = saveResult(angleKey(drill, conditions), summary) as AngleSummary | null
-        setDone({ summary, trials: [...s.trials], prev, info })
+        const key = angleKey(drill, conditions)
+        void saveResult({ key, at: Date.now(), conditions, summary, drill }).then((prev) =>
+          setDone({ summary, trials: [...s.trials], prev: prev as AngleSummary | null, info }),
+        )
       }}
-      onQuit={() => goTo('replay')}
+      onQuit={() => goTo(launch.back.route)}
     />
   )
 }
