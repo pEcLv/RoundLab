@@ -18,6 +18,7 @@ function Calibration({ settings, onChange }: Props) {
   const net = useRef(0)
   const [step, setStep] = useState<Step>({ at: 'first' })
   const [active, setActive] = useState(false)
+  const [locking, setLocking] = useState(false)
   const [input, setInput] = useState<InputMode | null>(null)
 
   const finish = (dx: number) => {
@@ -70,7 +71,9 @@ function Calibration({ settings, onChange }: Props) {
   useEffect(() => unlockPointer, [])
 
   const begin = async () => {
+    setLocking(true)
     const r = await lockPointer(pad.current!)
+    setLocking(false)
     if (!r.ok) {
       setStep((s) => (s.at === 'done' ? { at: 'first', message: r.message } : { ...s, message: r.message }))
       return
@@ -101,8 +104,8 @@ function Calibration({ settings, onChange }: Props) {
             {step.at !== 'done' && step.message && (
               <p className="error" role="alert">{step.message}</p>
             )}
-            <button className="primary" onClick={begin}>
-              {step.at === 'second' ? '开始第二次' : step.at === 'done' ? '重新校准' : '开始第一次'}
+            <button className="primary" onClick={begin} disabled={locking}>
+              {locking ? '正在锁定鼠标' : step.at === 'second' ? '开始第二次' : step.at === 'done' ? '重新校准' : '开始第一次'}
             </button>
           </>
         )}

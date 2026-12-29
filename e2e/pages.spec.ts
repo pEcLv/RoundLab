@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { fakeDemo } from './fakeDemo'
+import { isolateMovement } from './helpers'
 
 test('生产构建里没有解析实验页', async ({ page }) => {
   await page.goto('/#/lab')
@@ -7,6 +8,7 @@ test('生产构建里没有解析实验页', async ({ page }) => {
 })
 
 test('校准：零位移拒绝，两次不一致重来，一致后保存', async ({ page }) => {
+  await isolateMovement(page)
   await page.goto('/#/settings')
   const pad = page.getByTestId('pad')
   const swipe = async (label: string, dx: number) => {
@@ -27,6 +29,23 @@ test('校准：零位移拒绝，两次不一致重来，一致后保存', async
   await expect(pad).toContainText('校准完成')
   await page.reload()
   await expect(page.getByTestId('gain')).toContainText('转一圈 7200 个计数')
+})
+
+test('浏览器因锁定太频繁而拒绝时自动重试', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = Element.prototype.requestPointerLock
+    let refused = false
+    Element.prototype.requestPointerLock = function (options) {
+      if (refused) return real.call(this, options)
+      refused = true
+      return Promise.reject(new DOMException('Too many pointer lock requests in a short window of time.', 'NotAllowedError'))
+    }
+  })
+  await page.goto('/#/settings')
+  const pad = page.getByTestId('pad')
+  await pad.getByRole('button', { name: '开始第一次' }).click()
+  await expect(pad.getByRole('button', { name: '正在锁定鼠标' })).toBeDisabled()
+  await expect(pad).toHaveAttribute('data-active', 'true')
 })
 
 test('直接打开练习页时引导回示例局', async ({ page }) => {

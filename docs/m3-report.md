@@ -21,7 +21,7 @@
 |---|---|
 | `pnpm typecheck`、`pnpm build`、`pnpm build:tools`、`pnpm check:dist` | 通过 |
 | `pnpm test` | 109 项通过 |
-| `pnpm test:e2e` | 27 项，26 项通过，1 项真实鼠标测试需有界面模式 |
+| `pnpm test:e2e` | 28 项，27 项通过，1 项真实鼠标测试需有界面模式 |
 | `pnpm test:input`（Xvfb） | 1 项通过 |
 
 端到端测试新增：成绩刷新后仍在并可清空，挑战文件的拒绝、完成与导出，单段导出，手机查看，子路径部署与刷新。

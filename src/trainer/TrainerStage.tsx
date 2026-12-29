@@ -26,6 +26,7 @@ export function TrainerStage<S extends TrainerSession>({ session, settings, intr
   const engine = useRef<RangeEngine | null>(null)
   const [phase, setPhase] = useState<Phase>(session.phase)
   const [error, setError] = useState('')
+  const [locking, setLocking] = useState(false)
   const callbacks = useRef({ hud, onDone })
   callbacks.current = { hud, onDone }
 
@@ -65,7 +66,9 @@ export function TrainerStage<S extends TrainerSession>({ session, settings, intr
 
   const go = async () => {
     setError('')
+    setLocking(true)
     setError((await engine.current?.go()) ?? '')
+    setLocking(false)
   }
   const covered = phase === 'idle' || phase === 'paused'
 
@@ -83,8 +86,8 @@ export function TrainerStage<S extends TrainerSession>({ session, settings, intr
           {phase === 'idle' ? intro : <h2>已暂停</h2>}
           {phase === 'paused' && <p>当前这一次会从头来过，已完成的不受影响。</p>}
           <div className="row">
-            <button className="primary" onClick={go} autoFocus>
-              {phase === 'idle' ? '锁定鼠标并开始' : '继续'}
+            <button className="primary" onClick={go} disabled={locking} autoFocus>
+              {locking ? '正在锁定鼠标' : phase === 'idle' ? '锁定鼠标并开始' : '继续'}
             </button>
             {phase === 'paused' && <button onClick={onQuit}>结束这一组</button>}
           </div>

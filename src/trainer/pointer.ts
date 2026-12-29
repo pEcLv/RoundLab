@@ -35,23 +35,40 @@ const request = async (el: HTMLElement, raw: boolean): Promise<void> => {
   if (raw) throw new DOMException('no promise', 'NotSupportedError')
 }
 
+const errorName = (e: unknown) => (e instanceof DOMException ? e.name : '')
+
+/** 平台一旦表示不支持原始位移就不再试。Chrome 会限制短时间内的锁定次数，每次多试一遍会更快撞上限制。 */
+let rawUnsupported = false
+
 /** 先请求未经系统加速的位移，平台不支持时降级为普通锁定，并如实返回所用方式。 */
+const acquire = async (el: HTMLElement): Promise<InputMode> => {
+  if (!rawUnsupported) {
+    try {
+      await request(el, true)
+      return 'raw'
+    } catch (e) {
+      if (errorName(e) !== 'NotSupportedError') throw e
+      rawUnsupported = true
+    }
+  }
+  if (document.pointerLockElement !== el) await request(el, false)
+  return 'adjusted'
+}
+
+/** 刚按过 Esc 或连续锁定太频繁时，Chrome 会拒绝约一秒。略等再试一次，用户不必重复点击。 */
+const RETRY_MS = 1300
+
 export const lockPointer = async (el: HTMLElement): Promise<LockResult> => {
   if (!('requestPointerLock' in el)) return { ok: false, message: '这个浏览器不支持锁定鼠标，请用桌面版 Chrome 或 Edge。' }
-  try {
-    await request(el, true)
-    return { ok: true, input: 'raw' }
-  } catch (e) {
-    if (e instanceof DOMException && e.name === 'NotSupportedError') {
-      try {
-        if (document.pointerLockElement !== el) await request(el, false)
-        return { ok: true, input: 'adjusted' }
-      } catch {
-        /* 落到统一提示 */
-      }
+  for (const last of [false, true]) {
+    try {
+      return { ok: true, input: await acquire(el) }
+    } catch (e) {
+      if (last || !['NotAllowedError', 'SecurityError'].includes(errorName(e))) break
+      await new Promise((r) => setTimeout(r, RETRY_MS))
     }
-    return { ok: false, message: '浏览器没有锁定鼠标。刚按过 Esc 时需要等一两秒，再点一次即可。' }
   }
+  return { ok: false, message: '浏览器没有锁定鼠标，请等一两秒再点一次。' }
 }
 
 export const unlockPointer = (): void => {
