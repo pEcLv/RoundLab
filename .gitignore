@@ -1,0 +1,13 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.local
+.env*
+.DS_Store
+# 真实录像、解析缓存与私有样本永不入库
+*.dem
+*.dem.*
+private-samples/
+parse-cache/
+spike/output/
